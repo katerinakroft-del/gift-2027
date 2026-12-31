@@ -192,7 +192,7 @@ function boot(cover) {
   function enter() { view = true; body.classList.add('done'); layout(); bake(); back.a = 0; mark(); need(cal.cur); }
   function leave() { view = false; body.classList.remove('done', 'zoomed'); store.set('page', null); Object.assign(Z, { z: 1, x: 0, y: 0, tz: 1, tx: 0, ty: 0 }); $('#zoom').setAttribute('aria-pressed', false); back.a = 0; if (back.m) back.m.material.opacity = 0; room.G.visible = gift.g.visible = true; room.fade(1); }
   function reset() { leave(); t = p = o = 0; cueI = 0; hopI = -1; flash = 0; party.i = 0; quiet = false; sway = 1; if (F.on) cal.end(false); F.on = F.drag = false; F.goal = cal.cur = 0; cal.sync(); need(0); gift.reset(); room.still(); bits.clear(); sparks.clear(); puffs.clear(); ribbons.clear(); poppers.forEach(P => { P.g.visible = false; P.out = 0; P.kick = 0; }); crackers.forEach(c => { c.a = -1; c.o.g.visible = false; }); say(''); layout(); }
-  function start() { snd.start(); if (t > 0) reset(); go('film'); if (matchMedia('(prefers-reduced-motion: reduce)').matches) t = END - 0.05; }
+  function start() { snd.start(); if (t > 0) reset(); go('film'); }
   $('#start').onclick = start; $('#back').onclick = () => { reset(); go('idle'); }; prev.onclick = () => go2(F.goal - 1); next.onclick = () => go2(F.goal + 1); $('#zoom').onclick = () => toggle();
   $('#mute').onclick = e => { snd.mute(!snd.muted); e.currentTarget.setAttribute('aria-pressed', snd.muted); e.currentTarget.setAttribute('aria-label', snd.muted ? 'Включить звук' : 'Выключить звук'); };
   document.addEventListener('visibilitychange', () => { if (document.hidden) snd.ctx?.suspend?.(); else if (stage !== 'idle') snd.ctx?.resume?.(); });
