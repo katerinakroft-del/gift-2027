@@ -30,5 +30,6 @@
 
 - [three.js](https://threejs.org), лицензия MIT.
 - Шрифт [Oswald](https://github.com/googlefonts/OswaldFont), SIL Open Font License 1.1, текст лицензии — `assets/fonts/Oswald-OFL.txt`.
+- Мелодия «В лесу родилась ёлочка» Л. К. Бекмана (1903), в общественном достоянии.
 
 Логотип принадлежит бюро «Петроградпроект».
