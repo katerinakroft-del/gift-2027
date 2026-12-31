@@ -1,4 +1,4 @@
-// Три кота на одной модели: рыжий толкает неваляшку, чёрно-белый спит клубком, серый залез на ёлку и бьёт лапой по шару.
+// Три кота на одной модели: рыжий толкает неваляшку, чёрно-белый спит клубком, серый сидит под ёлкой и трогает лапой низкий шар.
 import * as THREE from 'three';
 import { lerp, clamp, ss, TAU } from './util.js';
 import { toon } from './style.js';
@@ -14,8 +14,8 @@ const hash = p => Math.abs(p.x * 991 + p.y * 773 + p.z * 577) * 10 | 0;
 
 // общие части: кисть-набор с раскраской, голова, рабочая лапа, хвост
 class Base {
-  constructor(parent, rnd, coat) {
-    this.g = new THREE.Group(); parent.add(this.g); this.r = rnd; this.c = COAT[coat]; this.k = new Kit(rnd); this.mat = toon({ vertexColors: true }, { size: 0.16, k: 0.12, rim: coat === 'tux' ? 0.3 : 0.1 }); this.clock = rnd() * 9; this.blink = 2; this.twitch = 2 + rnd() * 2; this.yaw = this.pitch = 0;
+  constructor(parent, rnd, coat, stage = null) {
+    this.g = new THREE.Group(); parent.add(this.g); this.r = rnd; this.c = COAT[coat]; this.k = new Kit(rnd); this.mat = toon({ vertexColors: true }, { size: 0.16, k: 0.12, rim: coat === 'tux' ? 0.3 : 0.1, stage }); this.clock = rnd() * 9; this.blink = 2; this.twitch = 2 + rnd() * 2; this.yaw = this.pitch = 0;
   }
   mesh(p) { const m = this.k.mesh(this.mat); p.add(m); return m; }
   stripes(f, w = 0.5) { const { fur, dark } = this.c; return (c, p) => { c.set(fur[hash(p) % 3]); if (Math.sin(f(p)) > w) c.copy(dark); }; }
@@ -28,6 +28,14 @@ class Base {
     if (asleep) for (const s of [1, -1]) for (let i = 0; i < 4; i++) { const q = j => V(s * (0.0125 + j * 0.0058), 0.0255 - 0.0052 * Math.sin(j / 4 * Math.PI), 0.0565 - 0.0034 * j - 0.0004 * j * j); this.limb(q(i), q(i + 1), 0.0014, 0.0014, light[0]); } this.mesh(h);
     this.eyes = asleep ? [] : [1, -1].map(s => { const o = new THREE.Group(); o.position.set(s * 0.0235, 0.0265, 0.0495); o.rotation.set(-0.12, s * 0.36, 0); h.add(o); this.blob(0x2a1a12, [0, 0, -0.0012], [0.0135, 0.0125, 0.005], undefined, 1); this.blob(eye, [0, 0, 0.0008], [0.0115, 0.0106, 0.0052], undefined, 1); this.blob(0x17120e, [0, 0, 0.0036], [0.0045, 0.009, 0.0032], undefined, 1); this.blob(0xffffff, [0.0036, 0.0048, 0.0064], [0.0022, 0.0022, 0.0014], undefined, 0); this.mesh(o); return o; });
     this.ears = [1, -1].map(s => { const o = new THREE.Group(); o.position.set(s * 0.033, 0.051, 0.002); h.add(o); const e = new THREE.ConeGeometry(0.0225, 0.044, 4); e.scale(1, 1, 0.55); e.translate(0, 0.017, 0); this.k.add(e, fur, undefined, undefined, 1, 0.06); const n = new THREE.ConeGeometry(0.0145, 0.031, 4); n.scale(1, 1, 0.5); n.translate(0, 0.0145, 0.0062); this.k.add(n, ear, undefined, undefined, 1, 0.04); this.mesh(o); return o; });
+  }
+  sit() {                                               // сидит: круп, грудь, бёдра, задние лапки и опорная передняя
+    const L = this.c.light, body = this.stripes(p => p.y * 105 + Math.abs(p.x) * 34 - p.z * 40, 0.42);
+    this.blob(body, [0, 0.074, -0.034], [0.078, 0.076, 0.088]); this.blob(body, [0, 0.138, 0.012], [0.057, 0.105, 0.056], [0.2, 0, 0]); this.blob(L, [0, 0.14, 0.036], [0.039, 0.072, 0.043], [0.1, 0, 0]); for (const s of [1, -1]) { this.blob(this.stripes(p => p.y * 120 + p.z * 60, 0.45), [s * 0.058, 0.05, 0.006], [0.033, 0.05, 0.056]); this.blob(L, [s * 0.056, 0.0145, 0.066], [0.02, 0.014, 0.032], undefined, 1); }
+    this.limb(V(0.032, 0.15, 0.048), V(0.034, 0.02, 0.078), 0.024, 0.0155, this.stripes(p => p.y * 170, 0.5)); this.blob(L, [0.034, 0.0155, 0.083], [0.0185, 0.015, 0.024], undefined, 1); this.body = this.mesh(this.g);
+  }
+  tailFloor() {                                         // хвост лежит вокруг бока, кончик приподнят и ходит из стороны в сторону
+    const c = this.clock, N = this.tn, r = f => lerp(0.0175, 0.0115, f), P = [], p = V(0.03, 0.036, -0.108); let th = 1.15; for (let i = 0; i <= N; i++) { const f = i / N; if (i) { th -= (0.27 - 0.1 * f) + 0.11 * f * f * Math.sin(c * 1.35 - 1.1 * f) + 0.03 * f * Math.sin(c * 3.1); p.x += Math.sin(th) * 0.0195; p.z += Math.cos(th) * 0.0195; } P.push(V(p.x, Math.max(r(f) + 0.0005, lerp(0.036, r(f) + 0.0005, ss(0, 0.25, f)) + 0.022 * f ** 3 * (1 + 0.9 * Math.sin(c * 1.35))), p.z)); } this.bendTail(P, r);
   }
   arm(S) {                                              // лапа из двух звеньев
     const seg = (len, a, b, paw) => { this.limb(V(), V(0, len, 0), a, b, this.stripes(p => p.y * 150 + 1, 0.55)); this.blob(this.c.fur, [0, 0, 0], [a, a, a], undefined, 1); if (paw) this.blob(this.c.light, [0, len, 0], [PAW * 0.98, PAW * 0.95, PAW * 0.98], undefined, 1); return this.mesh(this.g); }; this.S = S; this.up1 = seg(L1, 0.024, 0.018); this.fore = seg(L2, 0.0185, 0.0145, true); this.u = -1; this.hitAt = -1; this.paw = V();
@@ -54,9 +62,7 @@ class Base {
 export class Sitter extends Base {
   // dp — место неваляшки, dq — её исходный поворот, at — место кота, yaw — куда смотрит
   constructor(parent, rnd, dp, dq, at, yaw) {
-    super(parent, rnd, 'red'); const g = this.g, L = this.c.light; g.position.copy(at); g.rotation.y = yaw; g.updateMatrixWorld(true); this.dp = dp; this.e = V(1, 0, 0).applyQuaternion(dq); this.inv = g.matrixWorld.clone().invert(); const body = this.stripes(p => p.y * 105 + Math.abs(p.x) * 34 - p.z * 40, 0.42);
-    this.blob(body, [0, 0.074, -0.034], [0.078, 0.076, 0.088]); this.blob(body, [0, 0.138, 0.012], [0.057, 0.105, 0.056], [0.2, 0, 0]); this.blob(L, [0, 0.14, 0.036], [0.039, 0.072, 0.043], [0.1, 0, 0]); for (const s of [1, -1]) { this.blob(this.stripes(p => p.y * 120 + p.z * 60, 0.45), [s * 0.058, 0.05, 0.006], [0.033, 0.05, 0.056]); this.blob(L, [s * 0.056, 0.0145, 0.066], [0.02, 0.014, 0.032], undefined, 1); }
-    this.limb(V(0.032, 0.15, 0.048), V(0.034, 0.02, 0.078), 0.024, 0.0155, this.stripes(p => p.y * 170, 0.5)); this.blob(L, [0.034, 0.0155, 0.083], [0.0185, 0.015, 0.024], undefined, 1); this.body = this.mesh(g); this.head(0, 0.238, 0.034); this.arm(V(-0.034, 0.152, 0.046)); this.tail(13); this.rest = V(-0.034, PAW, 0.086); this.reset(); this.pose(0, 0);
+    super(parent, rnd, 'red'); const g = this.g; g.position.copy(at); g.rotation.y = yaw; g.updateMatrixWorld(true); this.dp = dp; this.e = V(1, 0, 0).applyQuaternion(dq); this.inv = g.matrixWorld.clone().invert(); this.sit(); this.head(0, 0.238, 0.034); this.arm(V(-0.034, 0.152, 0.046)); this.tail(13); this.rest = V(-0.034, PAW, 0.086); this.reset(); this.pose(0, 0);
   }
   reset() { this.u = -1; this.hitAt = -1; this.wait = 1.4; this.paw.copy(this.rest); this.solve(this.paw); }
   strike() { if (this.u < 0) { this.u = 0; this.hitAt = -1; this.power = lerp(1.4, 1.75, this.r()); } }
@@ -76,8 +82,7 @@ export class Sitter extends Base {
   }
   pose(dt, a) {
     const c = this.clock, H = this.local(-a * RB - Math.sin(a) * 0.18, 0.27, V()), reach = this.u >= 0 ? ss(0.1, 0.45, this.u) * (this.hitAt < 0 ? 1 : 1 - ss(0.2, 0.6, this.u - this.hitAt)) : 0; this.face(dt, H.x, H.y, H.z, reach); this.body.scale.setScalar(1 + 0.006 * Math.sin(c * 2.1));
-    // хвост лежит вокруг бока, кончик приподнят и ходит из стороны в сторону
-    const N = this.tn, r = f => lerp(0.0175, 0.0115, f), P = [], p = V(0.03, 0.036, -0.108); let th = 1.15; for (let i = 0; i <= N; i++) { const f = i / N; if (i) { th -= (0.27 - 0.1 * f) + 0.11 * f * f * Math.sin(c * 1.35 - 1.1 * f) + 0.03 * f * Math.sin(c * 3.1); p.x += Math.sin(th) * 0.0195; p.z += Math.cos(th) * 0.0195; } P.push(V(p.x, Math.max(r(f) + 0.0005, lerp(0.036, r(f) + 0.0005, ss(0, 0.25, f)) + 0.022 * f ** 3 * (1 + 0.9 * Math.sin(c * 1.35))), p.z)); } this.bendTail(P, r);
+    this.tailFloor();
   }
 }
 
@@ -98,35 +103,31 @@ export class Sleeper extends Base {
   }
 }
 
-export class Climber extends Base {
-  // stand — пружинящая площадка из веток, в её координатах at и yaw; ball — шар на нитке: точка подвеса, длина, радиус
-  constructor(stand, rnd, at, yaw, ball) {
-    super(stand, rnd, 'gray'); const g = this.g, L = this.c.light; g.position.copy(at); g.rotation.y = yaw; g.updateMatrix(); this.stand = stand; this.ball = ball; this.inv = g.matrix.clone().invert(); const body = this.stripes(p => p.z * 118 + p.y * 24, 0.38);
-    this.blob(body, [0, 0.062, -0.155], [0.06, 0.06, 0.082]); this.blob(body, [0, 0.07, -0.07], [0.053, 0.053, 0.125], [-0.12, 0, 0]); this.blob(body, [0, 0.092, 0.022], [0.05, 0.06, 0.052], [-0.2, 0, 0]); this.blob(L, [0, 0.082, 0.046], [0.034, 0.046, 0.036]); for (const s of [1, -1]) { this.blob(this.stripes(p => p.y * 120 + p.z * 70, 0.4), [s * 0.049, 0.046, -0.15], [0.03, 0.045, 0.054]); this.blob(L, [s * 0.057, 0.013, -0.108], [0.018, 0.013, 0.032], undefined, 1); }
-    this.limb(V(0.036, 0.085, 0.03), V(0.043, 0.02, 0.078), 0.023, 0.0155, this.stripes(p => p.y * 170, 0.5)); this.blob(L, [0.043, 0.0145, 0.086], [0.019, 0.0145, 0.025], undefined, 1); this.body = this.mesh(g); this.head(0, 0.146, 0.062); this.arm(V(-0.034, 0.09, 0.034)); this.tail(14); this.rest = V(-0.036, 0.018, 0.088); this.p = V(); this.v = V(); this.q = V(); this.b0 = V(0, -ball.len, 0); this.reset(); this.update(0, false);
+export class Watcher extends Base {
+  // ball — шар на нитке: группа, точка подвеса, длина нитки до центра, радиус; координаты общие с котом
+  constructor(parent, rnd, at, yaw, ball) {
+    super(parent, rnd, 'gray', ball.lit); const g = this.g; g.position.copy(at); g.rotation.y = yaw; g.updateMatrix(); this.ball = ball; this.inv = g.matrix.clone().invert(); this.sit(); this.head(0, 0.238, 0.034); this.arm(V(-0.034, 0.152, 0.046)); this.tail(13); this.rest = V(-0.034, PAW, 0.086); this.p = V(); this.v = V(); this.b0 = V(0, -ball.len, 0); this.home = V().copy(this.b0).add(ball.at).applyMatrix4(this.inv); this.dir = V(this.home.x - this.S.x, 0, this.home.z - this.S.z).normalize(); this.fwd = this.dir.clone().transformDirection(g.matrix); this.reset(); this.update(0, false);
   }
-  reset() { this.u = -1; this.hitAt = -1; this.wait = 2.2; this.look = 0; this.paw.copy(this.rest); this.solve(this.paw); this.p.copy(this.b0); this.v.set(0, 0, 0); this.f = this.fw = 0; }
-  strike() { if (this.u < 0) { this.u = 0; this.hitAt = -1; this.power = lerp(0.62, 0.8, this.r()); } }
-  center(out) { return out.copy(this.p).add(this.ball.at).applyMatrix4(this.inv); }          // центр шара в координатах кота
+  reset() { this.u = -1; this.hitAt = -1; this.more = false; this.wait = 2.2; this.look = 0; this.paw.copy(this.rest); this.solve(this.paw); this.p.copy(this.b0); this.v.set(0, 0, 0); }
+  // если лапа ещё занята, следующее касание начнётся сразу после текущего
+  strike() { if (this.u >= 0) { this.more = true; return; } this.more = false; this.u = 0; this.hitAt = -1; this.power = lerp(0.5, 0.62, this.r()); }
   // возвращает true, пока шар или лапа заметно движутся
   update(dt, free) {
-    this.clock += dt; const b = this.ball, c = this.clock, lim = b.r + PAW, Q = V(), D = V(); if (this.u < 0 && free) { this.wait -= dt; if (this.wait <= 0 && this.v.length() < 0.25) this.strike(); }
+    this.clock += dt; const b = this.ball, c = this.clock, lim = b.r + PAW, Q = V(), D = V(), P = V(); if (this.u < 0 && free) { this.wait -= dt; if (this.wait <= 0 && this.v.length() < 0.22) this.strike(); }
     // шар на нитке — маятник, расчёт мелкими шагами
-    const n = 6, h = dt / n; for (let i = 0; i < n && dt; i++) { this.v.y -= 9.81 * h; this.v.multiplyScalar(Math.exp(-0.75 * h)); this.p.addScaledVector(this.v, h); const l = this.p.length(); this.p.multiplyScalar(b.len / l); D.copy(this.p).normalize(); this.v.addScaledVector(D, -this.v.dot(D)); }
-    this.center(Q); const home = V().copy(this.b0).add(b.at).applyMatrix4(this.inv);
-    if (this.u >= 0) {
-      this.u += dt; const u = this.u, dir = V().copy(home).sub(this.S).setY(0).normalize(), P = V(); if (this.hitAt < 0) {
-        const lift = ss(0, 0.28, u), s = lerp(-lim - 0.052 + 0.005 * Math.sin(u * 28) * ss(0.28, 0.36, u), 0.0, Math.pow(clamp((u - 0.52) / 0.13), 1.6)); P.copy(home).addScaledVector(dir, s); P.y += lerp(0.03, -0.004, ss(0.5, 0.62, u)); P.lerpVectors(this.rest, P.clone(), lift); P.y += 0.02 * Math.sin(lift * Math.PI); D.copy(P).sub(Q); if (u > 0.5 && D.length() <= lim) { this.hitAt = u; this.from = P.clone(); D.copy(dir).applyQuaternion(this.g.quaternion); this.v.addScaledVector(D, Math.max(0, this.power - this.v.dot(D))); this.fw -= 0.16; }
-      } else { const q = u - this.hitAt; P.copy(this.from).addScaledVector(dir, 0.012 * ss(0, 0.06, q) - 0.09 * ss(0.06, 0.3, q)); P.y += 0.02 * ss(0.05, 0.25, q); P.lerp(this.rest, ss(0.24, 0.62, q)); if (q > 0.66) { this.u = -1; this.wait = 2.6 + this.r() * 4; } }
-      D.copy(P).sub(Q); const d = D.length(); if (d < lim) P.copy(Q).addScaledVector(D.normalize(), lim + 0.0005); this.paw.copy(P); this.solve(P);
+    const n = 6, h = dt / n; for (let i = 0; i < n && dt; i++) { this.v.y -= 9.81 * h; this.v.multiplyScalar(Math.exp(-0.55 * h)); this.p.addScaledVector(this.v, h); this.p.multiplyScalar(b.len / this.p.length()); D.copy(this.p).normalize(); this.v.addScaledVector(D, -this.v.dot(D)); }
+    Q.copy(this.p).add(b.at).applyMatrix4(this.inv);
+    if (this.u >= 0) {                                  // лапа поднимается под шар и толкает его снизу вперёд; толчок — в миг касания
+      this.u += dt; const u = this.u, a = V().copy(this.dir).multiplyScalar(-0.074).setY(-0.056), t = V().copy(this.dir).multiplyScalar(-0.62).setY(-0.785).multiplyScalar(lim * 0.8); if (this.hitAt < 0) {
+        const lift = ss(0, 0.3, u); P.copy(a).lerp(t, Math.pow(clamp((u - 0.55) / 0.14), 1.5)).add(this.home); P.y += 0.006 * Math.sin(u * 26) * ss(0.3, 0.38, u) * (1 - ss(0.48, 0.55, u)); P.lerpVectors(this.rest, P.clone(), lift); P.addScaledVector(this.dir, 0.018 * Math.sin(lift * Math.PI)); if (u > 0.55 && P.distanceTo(Q) <= lim) { this.hitAt = u; this.from = P.clone(); this.v.addScaledVector(this.fwd, Math.max(0, this.power - this.v.dot(this.fwd))); }
+      } else { const q = u - this.hitAt; P.copy(this.from).addScaledVector(this.dir, 0.01 * ss(0, 0.06, q) - 0.05 * ss(0.08, 0.32, q)); P.y -= 0.05 * ss(0.06, 0.3, q); P.lerp(this.rest, ss(0.2, 0.6, q)); if (q > 0.6) { this.u = -1; this.wait = 2.8 + this.r() * 4.4; if (this.more) this.strike(); } }
+      D.copy(P).sub(Q); if (D.length() < lim) P.copy(Q).addScaledVector(D.normalize(), lim + 0.0005); this.paw.copy(P); this.solve(P);
     }
-    // ветка под котом пружинит
-    this.fw += (-190 * this.f - 5 * this.fw) * dt; this.f += this.fw * dt; this.stand.rotation.x = this.f * 0.6 + 0.0022 * Math.sin(c * 1.3);
     b.g.position.copy(b.at); b.g.quaternion.setFromUnitVectors(V(0, -1, 0), D.copy(this.p).normalize());
-    // между ударами кот поглядывает в комнату
-    const idle = this.u < 0 && this.v.length() < 0.3 ? 1 : 0; this.look += (idle - this.look) * (dt ? 1 - Math.exp(-2.2 * dt) : 0); const reach = this.u >= 0 ? ss(0.1, 0.45, this.u) * (this.hitAt < 0 ? 1 : 1 - ss(0.2, 0.6, this.u - this.hitAt)) : 0, w = ss(0.35, 0.8, this.look), T = V(0.55, 0.12, 0.32); T.lerpVectors(Q, T, w); this.face(dt, T.x, T.y, T.z, reach, -0.6, 1.02); this.body.scale.setScalar(1 + 0.007 * Math.sin(c * 2));
-    // хвост свисает снаружи веток и покачивается
-    const N = this.tn, P = [], p = V(0.012, 0.07, -0.222); let pit = 0.15; for (let i = 0; i <= N; i++) { const f = i / N; if (i) { pit = lerp(pit, -1.38, 0.3); const yw = 1.32 + 0.12 * f - 0.25 * Math.sin(c * 1.15 - f * 2.1) * f, cur = pit + 0.95 * ss(0.62, 1, f) + 0.12 * f * Math.sin(c * 1.7); p.x += Math.sin(yw) * Math.cos(cur) * 0.0205; p.z += Math.cos(yw) * Math.cos(cur) * 0.0205; p.y += Math.sin(cur) * 0.0205; } P.push(p.clone()); } this.bendTail(P, f => lerp(0.0168, 0.0112, f));
+    // между касаниями кот поглядывает в комнату
+    const idle = this.u < 0 && this.v.length() < 0.25 ? 1 : 0; this.look += (idle - this.look) * (dt ? 1 - Math.exp(-2.2 * dt) : 0); const reach = this.u >= 0 ? ss(0.1, 0.45, this.u) * (this.hitAt < 0 ? 1 : 1 - ss(0.2, 0.6, this.u - this.hitAt)) : 0, T = V().lerpVectors(Q, V(0.5, 0.3, 0.55), ss(0.45, 0.85, this.look)); this.face(dt, T.x, T.y, T.z, reach); this.body.scale.setScalar(1 + 0.006 * Math.sin(c * 2)); this.tailFloor();
     return this.u >= 0 || this.v.length() > 0.05;
   }
+  // пока за коробкой горят лучи, кот рисуется после них и не выцветает
+  over(on) { for (const o of [this.g, this.ball.g]) o.traverse(m => { if (m.isMesh) { m.material.transparent = on; m.renderOrder = on ? 2 : 0; } }); }
 }

@@ -4,9 +4,9 @@ import { rng, lerp, clamp, ss, TAU, noise2 } from './util.js';
 import { toon, paint, facet } from './style.js';
 import { V, C, Kit, chamfer, canvasTex, tris, bare } from './build.js';
 import { wallCarpet, floorCarpet } from './carpet.js';
-import { buildTree, lights, TREE, PERCH } from './tree.js';
-import { buildPresents } from './presents.js';
-import { Sitter, Sleeper, Climber } from './cat.js';
+import { buildTree, lights, TREE } from './tree.js';
+import { buildPresents, SEAT, BOX, TURN } from './presents.js';
+import { Sitter, Sleeper, Watcher } from './cat.js';
 
 const WALL = -2.86, wood = [0x8a5330, 0x7a4728, 0x955c36], darkWood = [0x5e3420, 0x6b3d25, 0x523020];
 export const DOLL = V(1.04, 0.6535, -2.2), CHAIR = V(0.2, 0.012, -1.74), CAT = V(1.395, 0.6535, -2.235);
@@ -74,7 +74,7 @@ export function buildRoom(scene, lite) {
   const fm = new THREE.Mesh(fg, toon({ map: canvasTex(256, 256, face), transparent: true, alphaTest: 0.5 }, { size: 0.3, k: 0.05 })); fm.position.y = 0.292; fm.rotation.x = -0.05; D.add(fm); D.position.copy(DOLL); D.rotation.y = 0.09; const Dq = D.quaternion.clone(); G.add(D);
 const cat = new Sitter(G, rng(64), DOLL, Dq, CAT, -0.98), nap = new Sleeper(G, rng(12), chairM.clone().multiply(new THREE.Matrix4().makeTranslation(0, 0.4, 0.03)).multiply(new THREE.Matrix4().makeRotationX(0.07)).multiply(new THREE.Matrix4().makeTranslation(0, 0.0653, 0.03)).multiply(new THREE.Matrix4().makeRotationY(0.95)));
 
-  const tree = buildTree(G, lite, dimU), presents = buildPresents(G), climb = new Climber(tree.stand, rng(47), PERCH.at.clone().setY(0), PERCH.yaw, { ...PERCH.ball, at: PERCH.ball.at.clone().setY(PERCH.ball.at.y - PERCH.y), g: tree.toy });
+  const tree = buildTree(G, lite, dimU), presents = buildPresents(G), under = p => p.clone().applyAxisAngle(V(0, 1, 0), TURN).add(BOX).sub(TREE), guard = new Watcher(tree.G, rng(47), under(SEAT.at), SEAT.yaw + TURN, tree.low(under(SEAT.ball), 0.043, { value: 0 }));
   // светодиодные нити у окна и на полу
   const wires = [], add = (pts, n) => { const c = new THREE.CatmullRomCurve3(pts); for (let i = 0; i < n; i++) wires.push(c.getPointAt((i + 0.5) / n)); k.add(new THREE.TubeGeometry(c, n * 2, 0.0025, 3), 0x3b2c1c); };
   for (const [x, y0, n] of [[2.52, 0.75, 34], [2.86, 0.4, 38], [3.12, 0.3, 40]]) add(Array.from({ length: 12 }, (_, i) => V(x + Math.sin(i * 1.7 + x * 5) * 0.035, lerp(3.2, y0, i / 11), WALL + 0.14 + (x < 2.6 ? 0.0 : 0) + Math.cos(i * 2.1) * 0.012)), n);
@@ -93,8 +93,8 @@ const cat = new Sitter(G, rng(64), DOLL, Dq, CAT, -0.98), nap = new Sleeper(G, r
     setH(h) { tree.u.uH.value = wl.mat.uniforms.uH.value = h; },
     fade(k) { tree.u.fade.value = wl.mat.uniforms.fade.value = k; },
     setDim(d) { dimU.value = d; const m = Math.pow(1 - d, 1.25); hemi.intensity = lerp(0.3, 1.9, m); key.intensity = lerp(5, 74, m); glow.intensity = lerp(1.5, 4.2, m); side.intensity = lerp(0.3, 2.2, m); low.intensity = 1.1; },
-    still() { a = w = 0; cat.reset(); climb.reset(); }, cat, nap, climb, get sway() { return [a, w]; },
+    still() { a = w = 0; cat.reset(); guard.reset(); }, cat, nap, guard, get sway() { return [a, w]; },
     // неваляшка — затухающий маятник; наклон вокруг точки касания с перекатом
-    update(clock, dt, free) { tree.u.t.value = wl.mat.uniforms.t.value = clock; for (let i = 0; i < 4; i++) { const h = dt / 4; w += (-46 * a - 0.75 * w) * h; a += w * h; } const push = cat.update(dt, a, w, free); w += push; nap.update(dt); const toy = climb.update(dt, free); a = clamp(a, -0.5, 0.5); q.setFromAxisAngle(ax, a); D.quaternion.copy(Dq).multiply(q); D.position.copy(DOLL).add(T.set((Math.sin(a) - a) * 0.115, (1 - Math.cos(a)) * 0.115, 0).applyQuaternion(Dq)); return { push, toy, doll: Math.abs(w) > 0.02 || Math.abs(a) > 0.002 || cat.u >= 0 }; },
+    update(clock, dt, free) { tree.u.t.value = wl.mat.uniforms.t.value = clock; for (let i = 0; i < 4; i++) { const h = dt / 4; w += (-46 * a - 0.75 * w) * h; a += w * h; } const push = cat.update(dt, a, w, free); w += push; nap.update(dt); const toy = guard.update(dt, free); a = clamp(a, -0.5, 0.5); q.setFromAxisAngle(ax, a); D.quaternion.copy(Dq).multiply(q); D.position.copy(DOLL).add(T.set((Math.sin(a) - a) * 0.115, (1 - Math.cos(a)) * 0.115, 0).applyQuaternion(Dq)); return { push, toy, doll: Math.abs(w) > 0.02 || Math.abs(a) > 0.002 || cat.u >= 0 }; },
   };
 }

@@ -2,8 +2,7 @@ import * as THREE from 'three';
 import { track, lerp, clamp, ss, TAU } from './util.js';
 import { setBrush } from './style.js';
 import { buildRoom, DOLL } from './room.js';
-import { BOX, TURN } from './presents.js';
-import { TREE, PERCH } from './tree.js';
+import { BOX, TURN, SEAT } from './presents.js';
 import { Gift, BW, BD, BH } from './gift.js';
 import { Calendar, PW, PH, COUNT } from './calendar.js';
 import { Points, Bits, Rays, COLORS } from './fx.js';
@@ -36,7 +35,7 @@ function boot(cover) {
   const fit = (hw, hh, base) => { const t = Math.tan(vfov(base) / 2); return Math.max(hh / t, hw / (t * asp)); };
   function layout() {
     W = canvas.clientWidth || innerWidth; H = canvas.clientHeight || innerHeight; asp = W / H; cam.aspect = asp; renderer.setPixelRatio(view ? top : dpr); renderer.setSize(W, H, false); const px = H * renderer.getPixelRatio(); sparks.u.uH.value = px; room.setH(px);
-    K.look.copy(BOX).add(V(-0.05, asp > 1 ? 0.2 : 0.24, 0)); K.cam.copy(V(-0.2, 0.27, 1).normalize()).multiplyScalar(fit(0.3, 0.33, 38) + 0.24).add(K.look); cam.position.copy(K.cam); cam.up.set(0, 1, 0); cam.lookAt(K.look); G.position.copy(K.cam); G.quaternion.copy(cam.quaternion); G.updateMatrixWorld(true);
+    K.look.copy(BOX).add(V(asp > 1 ? -0.05 : 0.01, asp > 1 ? 0.2 : 0.24, 0)); K.cam.copy(V(-0.2, 0.27, 1).normalize()).multiplyScalar(fit(0.3, 0.33, 38) + 0.24).add(K.look); cam.position.copy(K.cam); cam.up.set(0, 1, 0); cam.lookAt(K.look); G.position.copy(K.cam); G.quaternion.copy(cam.quaternion); G.updateMatrixWorld(true);
     // лист занимает место между верхним краем и кнопками
     const bar = $('#bar').getBoundingClientRect().height || 120, side = asp > 1 ? 26 : 10, t0 = asp > 1 ? (H < 460 ? 10 : 22) : 54, ph = Math.max(120, H - bar - t0 - (H < 460 ? 4 : 14)), pw = Math.min(W - 2 * side, ph * PW / (PH + 0.008), 1640), tn = Math.tan(vfov(38) / 2);
     K.bar = bar; K.cd = PW * H / (pw * 2 * tn); K.H = 2 * tn * K.cd; K.W = K.H * asp; K.w = pw; K.h = pw * PH / PW; const cy = t0 + ph / 2 + 0.004 * pw / PW; K.C.set(0, (0.5 - cy / H) * K.H, -K.cd); K.L = (W - pw) / 2; K.T = cy - K.h / 2; K.u = Math.min(K.H, K.W * 1.5);
@@ -44,10 +43,10 @@ function boot(cover) {
   }
 
   // ---------- сценарий
-  const TOY = PERCH.at.clone().add(TREE), END = 16.2, LAST = 15.2, PUSH = 2.85, BAT = [8.0, 9.4], keys = track([[0, [-0.25, 1.36, 3.3, -0.25, 1.15, -1.6, 41]], [0.9, [0.12, 1.29, 2.1, 0.2, 1.06, -1.8, 42]], [1.8, [0.78, 1.08, 0.12, 0.98, 0.88, -2.15, 42]], [2.75, [0.97, 0.99, -0.8, 1.2, 0.83, -2.2, 41]], [5.2, [0.72, 0.97, -0.9, 1.15, 0.82, -2.2, 41]], [5.95, [0.5, 1.1, -0.68, 0.34, 0.68, -1.85, 44]], [6.65, [0.05, 1.32, -0.4, -0.2, 0.82, -1.65, 46]], [7.75, [-0.98, 1.6, 0.0, -1.33, 1.5, -0.95, 43]], [10.2, [-1.22, 1.57, -0.12, -1.36, 1.51, -0.95, 41]], [11.3, [-2.0, 1.62, -0.12, -1.45, 1.3, -1.2, 45]], [12.4, [-2.46, 1.08, -0.3, -1.45, 0.8, -1.15, 47]], [13.45, [-2.4, 0.6, -0.3, -1.36, 0.3, -0.76, 46]], [14.4, [-2.1, 0.43, 0.02, -1.28, 0.18, -0.6, 45]], [LAST, [-1.82, 0.4, 0.34, -1.27, 0.17, -0.55, 42]], [END, [-1.82, 0.4, 0.34, -1.27, 0.17, -0.55, 42]]]);
+  const TOY = SEAT.ball.clone().applyAxisAngle(V(0, 1, 0), TURN).add(BOX), END = 15.8, LAST = 14.7, PUSH = 2.85, BAT = [10.55, 11.5], keys = track([[0, [-0.25, 1.36, 3.3, -0.25, 1.15, -1.6, 41]], [0.9, [0.12, 1.29, 2.1, 0.2, 1.06, -1.8, 42]], [1.8, [0.78, 1.08, 0.12, 0.98, 0.88, -2.15, 42]], [2.75, [0.97, 0.99, -0.8, 1.2, 0.83, -2.2, 41]], [5.2, [0.72, 0.97, -0.9, 1.15, 0.82, -2.2, 41]], [5.95, [0.5, 1.1, -0.68, 0.34, 0.68, -1.85, 44]], [6.65, [0.02, 1.34, -0.3, -0.35, 1.0, -1.6, 46]], [7.75, [-0.8, 1.72, 0.02, -1.33, 1.6, -1.5, 46]], [8.8, [-1.32, 1.2, 0.36, -1.32, 1.05, -1.4, 47]], [9.65, [-1.0, 0.66, 0.2, -1.1, 0.5, -1.15, 45]], [10.4, [-0.6, 0.38, -0.06, -1.0, 0.25, -0.95, 42]], [12.9, [-0.76, 0.36, 0.03, -1.0, 0.25, -0.94, 41]], [13.8, [-1.16, 0.4, 0.3, -1.12, 0.2, -0.72, 41]], [LAST, [-1.42, 0.45, 0.5, -1.22, 0.17, -0.58, 40]], [END, [-1.42, 0.45, 0.5, -1.22, 0.17, -0.58, 40]]]);
   // путь усредняется по времени, чтобы скорость камеры менялась без рывков
   const path = t => { const o = [0, 0, 0, 0, 0, 0, 0]; [1, 6, 15, 20, 15, 6, 1].forEach((w, i) => { const c = keys(clamp(t + (i - 3) * 0.13, 0, END)); for (let j = 0; j < 7; j++) o[j] += c[j] * w / 64; }); return o; };
-  const cues = [[0.02, 'intro'], [0.8, 'sweep'], [5.4, 'sweep'], [10.4, 'sweep'], [13.0, 'sweep']];
+  const cues = [[0.02, 'intro'], [0.8, 'sweep'], [5.4, 'sweep'], [8.7, 'sweep'], [12.9, 'sweep']];
   let stage = 'idle', t = 0, p = 0, o = 0, clock = 0, cueI = 0, flash = 0, hopI = -1, view = false, stale = false, quiet = false, moving = 9; const look = V(), q1 = V(), q2 = V(), Q = new THREE.Quaternion(), Q2 = new THREE.Quaternion(), Eu = new THREE.Euler(), party = { i: 0, a: 0, b: 0 };
   // просмотр: масштаб и сдвиг окна в пикселях экрана
   const Z = { z: 1, x: 0, y: 0, tz: 1, tx: 0, ty: 0, max: 3 }, F = { k: 0, v: 0, on: false, drag: false, to: 0, tilt: 1, goal: 0 };
@@ -56,7 +55,7 @@ function boot(cover) {
     let off = 0, offY = 0;
     if (stage === 'idle' || stage === 'film') {
       const c = path(t), tall = asp < 1.15 ? 1 - ss(0.2, 2.6, t) : 0; cam.position.set(c[0] - 0.6 * tall, c[1], c[2]); look.set(c[3] - 0.72 * tall, c[4], c[5]); let f = c[6]; offY = 0.135 * tall; if (t > LAST) { const k = ss(LAST, END, t); cam.position.lerp(K.cam, k); look.lerp(K.look, k); f = lerp(f, 38, k); }
-      if (asp >= 1.15 && t < 2.2) off = 0.146 * (1 - ss(0.1, 2.2, t)); if (asp < 1) { const k = ss(6.7, 7.7, t) * (1 - ss(10.2, 11.2, t)); look.x += 0.055 * k; cam.position.x += 0.055 * k; cam.position.sub(look).multiplyScalar(1 + 0.3 * k).add(look); } if (t < 1) { const k = 1 - ss(0, 1, t); cam.position.x += Math.sin(clock * 0.32) * 0.09 * k; cam.position.y += Math.sin(clock * 0.25) * 0.035 * k; } setFov(f); if (tall) cam.fov = lerp(cam.fov, Math.max(cam.fov, 66), tall); else if (asp < 1.78) cam.fov = lerp(cam.fov, 2 * Math.atan(0.67 / asp) * 57.3, 1 - ss(0.2, 2.6, t));
+      if (asp >= 1.15 && t < 2.2) off = 0.146 * (1 - ss(0.1, 2.2, t)); if (asp < 1) { const k = ss(9.6, 10.4, t) * (1 - ss(12.9, 13.9, t)); cam.position.sub(look).multiplyScalar(1 + 0.12 * k).add(look); } if (t < 1) { const k = 1 - ss(0, 1, t); cam.position.x += Math.sin(clock * 0.32) * 0.09 * k; cam.position.y += Math.sin(clock * 0.25) * 0.035 * k; } setFov(f); if (tall) cam.fov = lerp(cam.fov, Math.max(cam.fov, 66), tall); else if (asp < 1.78) cam.fov = lerp(cam.fov, 2 * Math.atan(0.67 / asp) * 57.3, 1 - ss(0.2, 2.6, t));
     } else { cam.position.copy(K.cam); look.copy(K.look); setFov(38); }
     cam.lookAt(look); cam.aspect = asp; if (off > 0.0005 || offY > 0.0005) cam.setViewOffset(W, H, -W * off, H * offY, W, H); else if (stage === 'open' && (Z.z !== 1 || Z.x || Z.y)) cam.setViewOffset(W, H, Z.x, Z.y, W / Z.z, H / Z.z); else if (cam.view) cam.clearViewOffset(); cam.updateProjectionMatrix();
   }
@@ -176,8 +175,8 @@ function boot(cover) {
     // соседние подарки рядом: решает то, во что упёрся луч
     pick.setFromCamera(q2.set(x / W * 2 - 1, 1 - y / H * 2, 0), cam); const h = pick.intersectObjects([gift.body, ...room.presents.solid], true).find(k => k.object.visible); return !h || !room.presents.solid.includes(h.object); }
   function act() { if (stage !== 'gift') return; go('open'); o = 0; party.i = party.a = party.b = 0; lid.hit = false; say(''); gift.body.position.set(0, 0, 0); gift.body.rotation.set(0, 0, 0); gift.body.scale.set(1, 1, 1); need(0); }
-  function enter() { view = true; body.classList.add('done'); layout(); bake(); back.a = 0; mark(); need(cal.cur); }
-  function leave() { view = false; body.classList.remove('done', 'zoomed'); store.set('page', null); Object.assign(Z, { z: 1, x: 0, y: 0, tz: 1, tx: 0, ty: 0 }); $('#zoom').setAttribute('aria-pressed', false); back.a = 0; if (back.m) back.m.material.opacity = 0; room.G.visible = gift.g.visible = true; room.fade(1); }
+  function enter() { view = true; room.guard.over(false); body.classList.add('done'); layout(); bake(); back.a = 0; mark(); need(cal.cur); }
+  function leave() { view = false; room.guard.over(true); body.classList.remove('done', 'zoomed'); store.set('page', null); Object.assign(Z, { z: 1, x: 0, y: 0, tz: 1, tx: 0, ty: 0 }); $('#zoom').setAttribute('aria-pressed', false); back.a = 0; if (back.m) back.m.material.opacity = 0; room.G.visible = gift.g.visible = true; room.fade(1); }
   function reset() { leave(); t = p = o = 0; cueI = 0; hopI = -1; flash = 0; party.i = party.a = party.b = 0; quiet = false; sway = 1; if (F.on) cal.end(false); F.on = F.drag = false; F.goal = cal.cur = 0; cal.sync(); need(0); gift.reset(); room.still(); bits.clear(); fallen.clear(); sparks.clear(); say(''); layout(); }
   function start() { snd.start(); if (t > 0) reset(); go('film'); }
   function skip() { if (stage !== 'film' || t > LAST - 0.4) return; body.classList.add('cut'); setTimeout(() => { if (stage === 'film') { t = Math.max(t, LAST - 0.4); while (cueI < cues.length && cues[cueI][0] < t) cueI++; } body.classList.remove('cut'); }, 260); }
@@ -190,10 +189,10 @@ function boot(cover) {
     clock += dt; flash *= Math.exp(-4 * dt); if (stale && view) { bake(); } stale = false;
     if (stage === 'film') { t += dt; while (cueI < cues.length && t >= cues[cueI][0]) { snd.play(cues[cueI++][1]); } if (t >= END) { t = END; go('gift'); p = 0; say('Нажмите на подарок'); } }
     else if (stage === 'gift') p += dt; else if (stage === 'open') { p += dt; o += dt; }
-    if (stage === 'gift') hops(); if (stage === 'open' && o < 4.5) { gift.untie(dt); lid(); moving = 0; } if (room.G.visible) { const cue = (x, f) => { if (stage === 'film' && t >= x && t - dt < x) f(); }; cue(PUSH, () => room.cat.strike()); BAT.forEach(x => cue(x, () => room.climb.strike())); const m = room.update(clock, dt, stage === 'idle'); if (m.push && stage === 'film') snd.play('doll');
+    if (stage === 'gift') hops(); if (stage === 'open' && o < 4.5) { gift.untie(dt); lid(); moving = 0; } if (room.G.visible) { const cue = (x, f) => { if (stage === 'film' && t >= x && t - dt < x) f(); }; cue(PUSH, () => room.cat.strike()); BAT.forEach(x => cue(x, () => room.guard.strike())); const m = room.update(clock, dt, stage === 'idle'); if (m.push && stage === 'film') snd.play('doll');
       // тени пересчитываются, только когда движущийся предмет в кадре
       const seen = v => { q2.copy(v).project(cam); return Math.abs(q2.x) < 1.25 && Math.abs(q2.y) < 1.5 && q2.z < 1; }; if ((m.doll && seen(DOLL)) || (m.toy && seen(TOY))) moving = 0; }
-    const dk = stage === 'gift' ? ss(0, 1.6, p) * 0.7 : stage === 'open' ? lerp(0.7, 0.9, ss(0.6, 2.4, o)) : 0; if (room.G.visible) room.setDim(dk); gift.glow.value = stage === 'gift' ? 0.34 * ss(0, 1.6, p) : stage === 'open' ? 0.34 + 0.12 * ss(LP, LP + 0.4, o) : 0; gift.inMat.emissiveIntensity = stage === 'open' ? 1.5 * ss(LP - 0.05, LP + 0.3, o) : 0;
+    const dk = stage === 'gift' ? ss(0, 1.6, p) * 0.7 : stage === 'open' ? lerp(0.7, 0.9, ss(0.6, 2.4, o)) : 0; if (room.G.visible) room.setDim(dk); gift.glow.value = stage === 'gift' ? 0.34 * ss(0, 1.6, p) : stage === 'open' ? 0.34 + 0.12 * ss(LP, LP + 0.4, o) : 0; room.guard.ball.lit.value = gift.glow.value * 0.75; gift.inMat.emissiveIntensity = stage === 'open' ? 1.5 * ss(LP - 0.05, LP + 0.3, o) : 0;
     if (view && F.on) sway = Math.max(0, sway - dt * 3); else sway = Math.min(Z.tz > 1.01 || quiet ? 0 : 1, sway + dt * (quiet ? -2 : 0.5)); sway = clamp(sway); posCal(); if (view) flips(dt);
     // лучи: сначала за коробкой, потом за календарём
     const k0 = stage === 'gift' ? ss(0.1, 1.8, p) * 0.8 : stage === 'open' ? lerp(0.8, 1, ss(LP, LP + 0.4, o)) * lerp(1, asp > 1 ? 0.6 : 0.7, ss(T0 + 0.6, T0 + 3, o)) : 0; rays.m.visible = k0 > 0.01 && !(view && back.a >= 1); if (!rays.m.visible) rays.pool.visible = false;
@@ -208,7 +207,7 @@ function boot(cover) {
     renderer.shadowMap.needsUpdate = room.G.visible && (moving < 0.2); moving += dt;
   }
   const render = () => renderer.render(scene, cam);
-  layout(); new ResizeObserver(() => { if (canvas.clientWidth !== W || canvas.clientHeight !== H) { layout(); step(0.0001); render(); } }).observe(canvas);
+  room.guard.over(true); layout(); new ResizeObserver(() => { if (canvas.clientWidth !== W || canvas.clientHeight !== H) { layout(); step(0.0001); render(); } }).observe(canvas);
   const jump = n => { t = END; p = 5; go('open'); o = T0 + 40; party.i = script.length; quiet = true; sway = 0; lid.hit = true; for (let i = 0; i < 90; i++) gift.untie(1 / 30); cal.cur = F.goal = n; cal.sync(); };
   const was = store.get('page'); if (was != null) { jump(clamp(+was || 0, 0, COUNT - 1)); } moving = 0; step(0.016); renderer.compile(scene, cam); render(); if (was == null) go('idle'); if (view) { back.a = 0.99; }
 

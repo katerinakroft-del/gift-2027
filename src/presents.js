@@ -7,6 +7,8 @@ import { V, Kit, canvasTex } from './build.js';
 import { TREE } from './tree.js';
 import { loop } from './gift.js';
 
+// место серого кота под ёлкой: справа за главной коробкой, перед ним — низкий шар
+export const SEAT = { at: V(0.405, 0.0006, -0.325), yaw: -1.31, ball: V(0.251, 0.357, -0.305) };
 export const BOX = V(TREE.x + 0.12, 0, TREE.z + 1.0), TURN = 0.24;       // место и поворот главной коробки; остальные заданы относительно неё
 const CELL = 0.42, RED = 0xc61212, GOLD = 0xd9a02e, CREAM = 0xf1e7cf, GREEN = 0x2c6446, BLUE = 0x5b97ad;
 
@@ -44,12 +46,12 @@ export function buildPresents(parent) {
   // слева у ствола — большая зелёная, на ней голубая
   box({ s: [0.32, 0.25, 0.26], p: [-0.43, -0.44], ry: 0.32, c: 0, rib: GOLD, b: 0.032, bs: 0 }); box({ s: [0.19, 0.105, 0.15], p: [-0.44, -0.45], y: 0.2545, ry: -0.3, c: 2, rib: RED, b: 0.02, bs: 0.72 });
   // за главной коробкой — высокая; справа — плоская в полоску и золотая на ней
-  box({ s: [0.15, 0.33, 0.15], p: [-0.155, -0.645], ry: 0.5, c: 1, rib: CREAM, b: 0.022, bs: 0.85 }); box({ s: [0.36, 0.07, 0.25], p: [0.4, -0.415], ry: -0.14, c: 4, rib: GREEN, b: 0.026, bs: 0 }); box({ s: [0.2, 0.14, 0.17], p: [0.375, -0.43], y: 0.0745, ry: 0.36, c: 3, rib: RED, b: 0.022, bs: 0.85, lid: 3 });
-  box({ s: [0.24, 0.26, 0.2], p: [0.53, -0.79], ry: -0.35, c: 5, rib: GOLD, b: 0.028, bs: 1 }); box({ s: [0.2, 0.17, 0.22], p: [-0.79, -0.6], ry: 0.7, c: 6, rib: GOLD, b: 0.026, bs: 0.9, lid: 4 });
+  box({ s: [0.15, 0.33, 0.15], p: [-0.155, -0.645], ry: 0.5, c: 1, rib: CREAM, b: 0.022, bs: 0.85 }); box({ s: [0.36, 0.07, 0.25], p: [0.8, -0.65], ry: -0.14, c: 4, rib: GREEN, b: 0.026, bs: 0 }); box({ s: [0.2, 0.14, 0.17], p: [0.775, -0.665], y: 0.0745, ry: 0.36, c: 3, rib: RED, b: 0.022, bs: 0.85, lid: 3 });
+  box({ s: [0.24, 0.26, 0.2], p: [0.46, -0.77], ry: -0.3, c: 5, rib: GOLD, b: 0.028, bs: 1 }); box({ s: [0.2, 0.17, 0.22], p: [-0.79, -0.6], ry: 0.7, c: 6, rib: GOLD, b: 0.026, bs: 0.9, lid: 4 });
   // впереди по сторонам, пониже
   box({ s: [0.15, 0.09, 0.12], p: [0.66, 0.53], ry: -0.5, c: 6, rib: CREAM, b: 0.018, bs: 0.68 }); box({ s: [0.18, 0.075, 0.14], p: [-1.03, -0.36], ry: 0.95, c: 7, rib: RED, b: 0.02, bs: 0.72 });
   // круглая коробка
-  { const x = 0.8, z = -0.42, R = 0.115, h = 0.15, m = at(x, 0.0006, z, 0.2), cyl = (a, b2, q, c, y) => k.add(new THREE.CylinderGeometry(a, b2, q, 14), c, [0, y, 0], undefined, 1, 0.05); k.at(m); cyl(R, R, h - 0.045, 0x6fa5b8, (h - 0.045) / 2); cyl(R + 0.006, R + 0.006, 0.045, 0xeadfc4, h - 0.0225); for (const s of [1, -1]) k.add(new THREE.BoxGeometry(0.0024, h - 0.045, 0.024), RED, [s * (R + 0.0006), (h - 0.045) / 2, 0]); for (const s of [1, -1]) k.add(new THREE.BoxGeometry(0.0024, 0.045, 0.024), RED, [s * (R + 0.0066), h - 0.0225, 0]); k.add(new THREE.BoxGeometry(2 * R + 0.0156, 0.0024, 0.024), RED, [0, h + 0.0012, 0]); bow(m, h + 0.003, 0.85, RED); tops.push({ x, z, ry: 0, R: R + 0.006, y: h }); }
+  { const x = 0.735, z = -0.355, R = 0.115, h = 0.15, m = at(x, 0.0006, z, 0.2), cyl = (a, b2, q, c, y) => k.add(new THREE.CylinderGeometry(a, b2, q, 14), c, [0, y, 0], undefined, 1, 0.05); k.at(m); cyl(R, R, h - 0.045, 0x6fa5b8, (h - 0.045) / 2); cyl(R + 0.006, R + 0.006, 0.045, 0xeadfc4, h - 0.0225); for (const s of [1, -1]) k.add(new THREE.BoxGeometry(0.0024, h - 0.045, 0.024), RED, [s * (R + 0.0006), (h - 0.045) / 2, 0]); for (const s of [1, -1]) k.add(new THREE.BoxGeometry(0.0024, 0.045, 0.024), RED, [s * (R + 0.0066), h - 0.0225, 0]); k.add(new THREE.BoxGeometry(2 * R + 0.0156, 0.0024, 0.024), RED, [0, h + 0.0012, 0]); bow(m, h + 0.003, 0.85, RED); tops.push({ x, z, ry: 0, R: R + 0.006, y: h }); }
   // тубус лежит на полу
   { const x = -0.52, z = 0.185, R = 0.042, L = 0.36, m = at(x, R + 0.0046, z, 0.42); k.at(m.clone().multiply(new THREE.Matrix4().makeRotationZ(Math.PI / 2))); const q = V(), inv = new THREE.Matrix4().copy(k.m).invert(), pal = [RED, CREAM].map(c => new THREE.Color(c)); k.add(new THREE.CylinderGeometry(R, R, L, 10, 9), (c, p) => { q.copy(p).applyMatrix4(inv); c.copy(pal[Math.abs(Math.floor(q.y / L * 9 + 4.5)) % 2]); }, undefined, undefined, 1, 0.03); for (const s of [1, -1]) k.add(new THREE.CylinderGeometry(R + 0.004, R + 0.004, 0.026, 10), 0x24573b, [0, s * (L / 2 - 0.004), 0], undefined, 1, 0.05); tops.push({ x, z, ry: 0.42, w: L / 2, d: R * 0.7, y: 2 * R }); }
   // мешочек с завязкой
