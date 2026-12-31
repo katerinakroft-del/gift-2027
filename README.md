@@ -18,7 +18,9 @@
 
 - `src/main.js` — сценарий, камера, праздник, просмотр и жесты;
 - `src/room.js`, `src/tree.js`, `src/carpet.js` — комната, ёлка, орнаменты ковров;
-- `src/gift.js`, `src/calendar.js` — коробка с лентой и календарь на пружине;
+- `src/cat.js` — три кота: у неваляшки, на кресле и на ёлке;
+- `src/presents.js` — подарки вокруг главной коробки;
+- `src/gift.js`, `src/ribbon.js`, `src/calendar.js` — коробка, лента-ткань и календарь на пружине;
 - `src/fx.js`, `src/style.js`, `src/audio.js` — конфетти и лучи, полигональная манера, звук;
 - `src/data.js`, `src/save.js` — расшифровка страниц и скачивание.
 
@@ -28,6 +30,5 @@
 
 - [three.js](https://threejs.org), лицензия MIT.
 - Шрифт [Oswald](https://github.com/googlefonts/OswaldFont), SIL Open Font License 1.1, текст лицензии — `assets/fonts/Oswald-OFL.txt`.
-- Мелодия «В лесу родилась ёлочка» Л. К. Бекмана (1903), в общественном достоянии.
 
 Логотип принадлежит бюро «Петроградпроект».

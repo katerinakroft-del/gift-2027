@@ -8,11 +8,16 @@ export const TREE = V(-1.35, 0, -1.55), TOP = 2.72, LOW = 0.52;
 export const envR = y => lerp(1.06, 0.07, Math.pow(clamp((y - LOW) / (TOP - LOW - 0.12)), 0.93));      // граница веток: снаружи её свободно
 const onTree = (a, y, out = 0) => V(Math.sin(a) * (envR(y) + out), y, Math.cos(a) * (envR(y) + out));    // a = 0 смотрит в комнату (+z)
 
+// место серого кота: площадка из трёх веток справа от середины, перед ним — шар на длинной ветке
+export const PERCH = { y: 1.4, at: V(0.111, 1.4, 0.549), yaw: -1.17, ball: { at: V(-0.152, 1.688, 0.662), len: 0.172, r: 0.043 } };
+const FW = V(Math.sin(PERCH.yaw), 0, Math.cos(PERCH.yaw)), HIPS = PERCH.at.clone().addScaledVector(FW, -0.2).setY(PERCH.y + 0.075), NECK = PERCH.at.clone().addScaledVector(FW, 0.03).setY(PERCH.y + 0.1), SKULL = PERCH.at.clone().addScaledVector(FW, 0.075).setY(PERCH.y + 0.175), BALL = PERCH.ball.at.clone().setY(PERCH.ball.at.y - PERCH.ball.len), BODY = new THREE.Line3(HIPS, NECK), near3 = V(), REACH = new THREE.Line3(NECK, BALL), HAND = V(-0.05, 0.03, 0.09).applyAxisAngle(V(0, 1, 0), PERCH.yaw).add(PERCH.at);
+const taken = p => BODY.closestPointToPoint(p, true, near3).distanceTo(p) < 0.096 || (p.y > PERCH.y + 0.005 && REACH.closestPointToPoint(p, true, near3).distanceTo(p) < 0.105) || p.distanceTo(SKULL) < 0.112 || p.distanceTo(HAND) < 0.075 || p.distanceTo(BALL) < 0.15 || (Math.hypot(p.x - BALL.x, p.z - BALL.z) < 0.07 && p.y > BALL.y && p.y < PERCH.ball.at.y - 0.01);
+
 function boughs(r) {
-  const T = [], K = [], tips = [], lamps = [], up = V(0, 1, 0), A = V(), B = V(), D = V(), S = V();
+  let T = [], K = [], free = true; const tips = [], lamps = [], up = V(0, 1, 0), A = V(), B = V(), D = V(), S = V();
   const twig = (b, dir, len, w, lift, kind) => {        // веточка: ромб с ребром посередине
     S.crossVectors(dir, up).normalize(); const t = b.clone().addScaledVector(dir, len), m = b.clone().addScaledVector(dir, len * 0.42), l = m.clone().addScaledVector(S, -w), q = m.clone().addScaledVector(S, w), h = m.clone(); h.y += lift; l.y -= lift * 0.7; q.y -= lift * 0.7;
-    T.push(b, h, l, l, h, t, t, h, q, q, h, b); K.push(kind, kind + 1, kind + 1, kind); return t;
+    if (free && [b, t, l, q, h, m, b.clone().lerp(t, 0.7), b.clone().lerp(t, 0.2)].some(taken)) return null; T.push(b, h, l, l, h, t, t, h, q, q, h, b); K.push(kind, kind + 1, kind + 1, kind); return t;
   };
   const rows = 17; let n0 = 0;
   for (let i = 0; i < rows; i++) {
@@ -22,16 +27,19 @@ function boughs(r) {
       const P = u => V(sx * R * u, lerp(y0, y1, Math.pow(u, 1.35)) + 0.035 * R * Math.pow(u, 6), sz * R * u), st = R > 0.7 ? 6 : R > 0.42 ? 5 : R > 0.24 ? 4 : 3, wide = lerp(0.34, 0.42, r());
       for (let s = 0; s < st; s++) {
         const u = lerp(0.26, 0.86, s / (st - 1)), b = P(u); D.copy(P(u + 0.05)).sub(b).normalize(); S.crossVectors(D, up).normalize(); const L = R * wide * (1.12 - 0.72 * u) * (0.55 + 0.9 * Math.sin(Math.min(1, u + 0.16) * Math.PI * 0.62)) * 0.86;
-        for (const e of [-1, 1]) { A.copy(D).multiplyScalar(0.8).addScaledVector(S, e * lerp(0.75, 1, r())).normalize(); A.y -= 0.1 + r() * 0.12; A.normalize(); const len = L * lerp(0.85, 1.15, r()); let t = b.clone().addScaledVector(A, len); const over = Math.hypot(t.x, t.z) - envR(t.y) * 0.985; const q = over > 0 ? Math.max(0.3, 1 - over / len * 1.25) : 1; t = twig(b, A.clone(), len * q, len * 0.2, 0.02 + 0.018 * R, 0); if (r() < 0.62) lamps.push(t.clone().lerp(b, 0.25 + 0.3 * r()).add(V(0, 0.022, 0))); }
+        for (const e of [-1, 1]) { A.copy(D).multiplyScalar(0.8).addScaledVector(S, e * lerp(0.75, 1, r())).normalize(); A.y -= 0.1 + r() * 0.12; A.normalize(); const len = L * lerp(0.85, 1.15, r()); let t = b.clone().addScaledVector(A, len); const over = Math.hypot(t.x, t.z) - envR(t.y) * 0.985; const q = over > 0 ? Math.max(0.3, 1 - over / len * 1.25) : 1; t = twig(b, A.clone(), len * q, len * 0.2, 0.02 + 0.018 * R, 0); const lit = r() < 0.62, far = lit ? 0.25 + 0.3 * r() : 0; if (t && lit) lamps.push(t.clone().lerp(b, far).add(V(0, 0.022, 0))); }
       }
-      const b = P(0.72); D.copy(P(1)).sub(b); const len = D.length(); const t = twig(b, D.normalize().clone(), len, 0.045 + 0.035 * R, 0.022, 2); tips.push({ p: t, a: Math.atan2(sx, sz), y: t.y, R }); if (r() < 0.6) lamps.push(t.clone().lerp(b, 0.2).add(V(0, 0.018, 0)));
-      B.copy(P(0)); const e = P(0.8), w = 0.012 + 0.008 * R; T.push(B.clone().add(V(sz * w, 0, -sx * w)), B.clone().add(V(-sz * w, 0, sx * w)), e); K.push(5);
+      const b = P(0.72); D.copy(P(1)).sub(b); const len = D.length(); const t = twig(b, D.normalize().clone(), len, 0.045 + 0.035 * R, 0.022, 2); if (t) tips.push({ p: t, a: Math.atan2(sx, sz), y: t.y, R }); if (r() < 0.6 && t) lamps.push(t.clone().lerp(b, 0.2).add(V(0, 0.018, 0)));
+      B.copy(P(0)); const e = P(0.8), w = 0.012 + 0.008 * R; if (![0.35, 0.5, 0.65, 0.8].some(u => taken(P(u)))) T.push(B.clone().add(V(sz * w, 0, -sx * w)), B.clone().add(V(-sz * w, 0, sx * w)), e) && K.push(5);
     }
   }
   for (let j = 0; j < 7; j++) { const a = j / 7 * TAU; twig(V(0, TOP - 0.34, 0), V(Math.sin(a) * 0.26, 1, Math.cos(a) * 0.26).normalize(), 0.25, 0.035, 0.0, 2); }
+  // отдельные ветки: a — направление, R — длина, y0 и y1 — высота у ствола и на конце
+  const own = (a, R, y0, y1, wide, st = 5) => { const sx = Math.sin(a), sz = Math.cos(a), P = u => V(sx * R * u, lerp(y0, y1, Math.pow(u, 1.35)), sz * R * u); for (let s = 0; s < st; s++) { const u = lerp(0.3, 0.86, s / (st - 1)), b = P(u); D.copy(P(u + 0.05)).sub(b).normalize(); S.crossVectors(D, up).normalize(); const L = R * wide * (1.12 - 0.72 * u) * 0.95; for (const e of [-1, 1]) { A.copy(D).multiplyScalar(0.8).addScaledVector(S, e * lerp(0.75, 1, r())).normalize(); A.y -= 0.06 + r() * 0.05; A.normalize(); const q = L * lerp(0.9, 1.1, r()); twig(b, A.clone(), q, q * 0.2, 0.026, 0); } } const b = P(0.72); D.copy(P(1)).sub(b); const l = D.length(); twig(b, D.normalize().clone(), l, 0.05, 0.022, 2); B.copy(P(0)); const e = P(0.8); T.push(B.clone().add(V(sz * 0.016, 0, -sx * 0.016)), B.clone().add(V(-sz * 0.016, 0, sx * 0.016)), e); K.push(5); };
   const hi = [C(0x4d7a48), C(0x436d43), C(0x587f45)], mid = [C(0x33593a), C(0x2c5036), C(0x3b6140)], tip = [C(0x6d9350), C(0x7a9b56), C(0x5f8a4c)], dk = C(0x1a3325);
-  const g = paint(tris(T), (c, p, nn, f) => { const k = K[f]; if (k === 5) return void c.set(0x4a3426); const rad = Math.hypot(p.x, p.z) / envR(p.y); c.copy((k >= 2 ? tip : k === 1 ? mid : hi)[(r() * 3) | 0]).lerp(dk, 0.72 * (1 - ss(0.3, 0.86, rad))).multiplyScalar(0.88 + r() * 0.26); });
-  return { g, tips, lamps, T };
+  const tint = (T, K, y = 0) => paint(tris(T), (c, p, nn, f) => { const k = K[f]; if (k === 5) return void c.set(0x4a3426); const rad = Math.hypot(p.x, p.z) / envR(p.y + y); c.copy((k >= 2 ? tip : k === 1 ? mid : hi)[(r() * 3) | 0]).lerp(dk, 0.72 * (1 - ss(0.3, 0.86, rad))).multiplyScalar(0.88 + r() * 0.26); });
+  free = false; own(-0.225, 0.69, 1.9, 1.7, 0.2); const all = T, g = tint(T, K); T = []; K = []; const Y = PERCH.y; own(-0.1, 0.66, -0.004, -0.05, 0.3); own(0.22, 0.655, -0.004, -0.05, 0.3); own(0.54, 0.62, -0.004, -0.05, 0.3);      // площадка — в координатах своей оси на стволе
+  return { g, tips, lamps, T: all.concat(T.map(v => v.clone().setY(v.y + Y))), stand: tint(T, K, Y) };
 }
 
 // сцепка точек вдоль ёлки: точки крепления и провис между ними
@@ -61,8 +69,8 @@ function flags(g, W, H) {
 
 export function buildTree(scene, lite, dimU) {
   const r = rng(21), G = new THREE.Group(); G.position.copy(TREE); scene.add(G);
-  const { g, tips, lamps, T } = boughs(r), mat = toon({ vertexColors: true, side: THREE.DoubleSide }, { size: 0.35, k: 0.22 });
-  const needles = new THREE.Mesh(g, mat); needles.castShadow = needles.receiveShadow = true; G.add(needles);
+  const { g, tips, lamps, T, stand: sb } = boughs(r), mat = toon({ vertexColors: true, side: THREE.DoubleSide }, { size: 0.35, k: 0.22 });
+  const needles = new THREE.Mesh(g, mat); needles.castShadow = needles.receiveShadow = true; G.add(needles); const stand = new THREE.Group(), sm = new THREE.Mesh(sb, mat); stand.position.y = PERCH.y; sm.castShadow = sm.receiveShadow = true; stand.add(sm); G.add(stand);
   const k = new Kit(r); k.add(new THREE.CylinderGeometry(0.012, 0.055, TOP - 0.1, 7), [0x5a3d2a, 0x4a3122, 0x6a4a34], [0, TOP / 2, 0]);
   k.add(new THREE.ConeGeometry(0.3, 1.72, 11, 5), [0x1f3f2a, 0x264a31, 0x1a3625], [0, 1.6, 0]);
   k.add(new THREE.CylinderGeometry(0.17, 0.215, 0.17, 10), [0x1f4a34, 0x245539, 0x1a4030], [0, 0.085, 0]); k.add(new THREE.CylinderGeometry(0.18, 0.18, 0.02, 10), [0x2c6446], [0, 0.18, 0]);
@@ -73,7 +81,7 @@ export function buildTree(scene, lite, dimU) {
   const sg = tris(star); sg.translate(0, TOP + 0.005, 0); const starM = new THREE.Mesh(paint(sg, (c, p, n) => { c.set(n.x + n.y > 0.35 ? 0xf04a35 : n.x + n.y > -0.3 ? 0xc61212 : 0x8c0c10); }), toon({ vertexColors: true, emissive: 0xc61212, emissiveIntensity: 0.35 }, { size: 0.2, k: 0.1 })); G.add(starM);
 
   // гирлянды лежат снаружи границы веток
-  const ropes = [strand(-2.2, 1.9, 2.1, 1.88, 5, 0.055, 0.03), strand(-2.2, 1.9, 1.66, 1.4, 7, 0.065, 0.03), strand(-2.2, 1.9, 1.2, 0.95, 8, 0.05, 0.032)], near = [], fp = [], fu = [], up = V(0, 1, 0); let fi = 0;
+  const ropes = [strand(-2.2, 1.9, 2.23, 2.02, 5, 0.05, 0.03), strand(-2.2, -0.78, 1.66, 1.58, 3, 0.06, 0.03), strand(0.86, 1.95, 1.5, 1.42, 2, 0.06, 0.03), strand(-2.2, 1.9, 1.2, 0.95, 8, 0.05, 0.032)], near = [], fp = [], fu = [], up = V(0, 1, 0); let fi = 0;
   ropes.forEach(c => { wire(c, 90, 0.0022, 0xe8d9b0, k); const len = c.getLength(), n = Math.floor(len / 0.15);
     for (let i = 0; i < n; i++) {
       const u0 = (i + 0.14) / n, u1 = (i + 0.86) / n, a = c.getPointAt(u0), b = c.getPointAt(u1), h = 0.128, dn = q => { const an = Math.atan2(q.x, q.z), y = q.y - h * 0.985, rr = Math.hypot(q.x, q.z) + Math.max(0, envR(Math.max(y, LOW)) - envR(q.y)) * 0.98 + 0.004; return V(Math.sin(an) * rr, y, Math.cos(an) * rr); }, a2 = dn(a), b2 = dn(b), m = a2.clone().add(b2).multiplyScalar(0.5), m0 = a.clone().add(b).multiplyScalar(0.5); m.lerp(m0, 0.24);
@@ -84,10 +92,11 @@ export function buildTree(scene, lite, dimU) {
   const fg = new THREE.BufferGeometry(); fg.setAttribute('position', new THREE.Float32BufferAttribute(fp, 3)); fg.setAttribute('uv', new THREE.Float32BufferAttribute(fu, 2)); fg.computeVertexNormals();
   const fm = new THREE.Mesh(fg, toon({ map: canvasTex(900, 432, flags), side: THREE.DoubleSide }, { size: 0.3, k: 0.12 })); fm.castShadow = true; fm.receiveShadow = true; G.add(fm);
 
-  const chains = [strand(-2.2, 1.9, 1.84, 1.6, 6, 0.05, 0.042), strand(-2.2, 1.9, 1.38, 1.12, 7, 0.07, 0.045), strand(-2.2, 1.9, 0.92, 0.69, 8, 0.045, 0.045)], M = new THREE.Matrix4(), t = V(), nx = V(), by = V(), rings = [];
+  const chains = [strand(-2.2, 1.9, 1.98, 1.78, 6, 0.04, 0.042), strand(-2.2, 1.9, 1.38, 1.1, 7, 0.07, 0.045), strand(-2.2, 1.9, 0.92, 0.69, 8, 0.045, 0.045)], M = new THREE.Matrix4(), t = V(), nx = V(), by = V(), rings = [];
   chains.forEach(c => { const n = Math.round(c.getLength() / 0.034); for (let i = 0; i < n; i++) { const u = i / n, p = c.getPointAt(u); c.getTangentAt(u, t); nx.set(p.x, 0.25, p.z).normalize(); nx.addScaledVector(t, -nx.dot(t)).normalize(); by.crossVectors(nx, t); const a = i % 2 ? nx : by, b = i % 2 ? by.clone().negate() : nx; M.makeBasis(t, a, b).setPosition(p); rings.push(M.clone()); near.push([p, 0.03]); } });
   const rm = new THREE.InstancedMesh(paint(facet(bare(new THREE.TorusGeometry(0.0215, 0.0052, 4, 9))), (c, p, n) => c.set(n.y > 0.3 ? 0xe9c793 : n.y > -0.3 ? 0xd4a869 : 0xb98a50)), toon({ vertexColors: true }, { size: 0.12, k: 0.2 }), rings.length); rings.forEach((m, i) => rm.setMatrixAt(i, m)); rm.castShadow = true; rm.frustumCulled = false; G.add(rm);
-  // шары и подвески — только там, где есть место между лап
+  // шары и подвески — только там, где есть место между лап; рядом с котом их нет
+  for (let i = 0; i <= 6; i++) near.push([HIPS.clone().lerp(NECK, i / 6), 0.1]); near.push([SKULL, 0.12], [BALL, 0.21], [BALL.clone().setY(BALL.y + 0.1), 0.08]);
   const tr = new THREE.Triangle(), cp = V(), clear = (p, rad) => { for (let i = 0; i < T.length; i += 3) { const a = T[i], b = T[i + 1], c = T[i + 2], m = rad + Math.max(a.distanceTo(b), a.distanceTo(c)); if (a.distanceToSquared(p) > m * m) continue; tr.set(a, b, c).closestPointToPoint(p, cp); if (cp.distanceToSquared(p) < rad * rad) return false; } return true; };
   const L = V(0.35, 0.75, 0.55).normalize(), put = [], shine = (base, hi = 0xffffff) => (c, p, n) => { const d = n.dot(L); c.copy(base); if (d > 0.93) c.lerp(C(hi), 0.8); else c.multiplyScalar(d > 0.6 ? 1.35 : d > 0.1 ? 1 : d > -0.4 ? 0.62 : 0.4); };
   const pal = [0xb3122a, 0xc61212, 0xa8143c, 0xd99a2b, 0xc9b27a, 0x8fb0ae, 0xc2305a, 0xb3122a].map(C), strips = [];
@@ -100,13 +109,14 @@ export function buildTree(scene, lite, dimU) {
     else { k.add(new THREE.IcosahedronGeometry(R, 2), kind === 2 ? (c, q, n) => { const h = (q.y - p.y) / R; shine(Math.abs(h) < 0.16 ? C(0xf3e3c0) : Math.abs(h) < 0.42 ? C(0xc23a56) : C(0xdfb653))(c, q, n); } : shine(col), undefined, undefined, 1, 0.04); k.add(new THREE.CylinderGeometry(R * 0.2, R * 0.24, R * 0.26, 6), 0xd9b25a, [0, R * 1.08, 0]); }
     k.add(new THREE.CylinderGeometry(0.0012, 0.0012, 0.034, 3), 0xcdbb8a, [0, (kind === 1 ? 0.052 : R * 1.2) + 0.012, 0]); k.at(new THREE.Matrix4());
   }
+  const bk = new Kit(rng(3)); bk.add(new THREE.IcosahedronGeometry(PERCH.ball.r, 2), shine(C(0xc61212)), [0, -PERCH.ball.len, 0], undefined, 1, 0.04); bk.add(new THREE.CylinderGeometry(0.009, 0.0105, 0.012, 6), 0xd9b25a, [0, -PERCH.ball.len + PERCH.ball.r * 1.06, 0]); bk.add(new THREE.CylinderGeometry(0.0013, 0.0013, PERCH.ball.len - PERCH.ball.r * 1.1, 3), 0xe8dcb8, [0, -(PERCH.ball.len - PERCH.ball.r * 1.1) / 2, 0]); const toy = bk.mesh(toon({ vertexColors: true }, { size: 0.3, k: 0.12 })); stand.add(toy);
   const deco = k.mesh(toon({ vertexColors: true }, { size: 0.3, k: 0.12 })); G.add(deco);
 
   // огоньки
   const N = Math.min(lamps.length, lite ? 420 : 560), pos = new Float32Array(N * 3), sd = new Float32Array(N); for (let i = 0; i < N; i++) { const p = lamps[(i * 7919) % lamps.length]; p.toArray(pos, i * 3); sd[i] = r(); }
   const lg = new THREE.BufferGeometry(); lg.setAttribute('position', new THREE.BufferAttribute(pos, 3)); lg.setAttribute('sd', new THREE.BufferAttribute(sd, 1));
   const u = lights(dimU), pt = new THREE.Points(lg, u.mat); pt.frustumCulled = false; pt.renderOrder = 2; G.add(pt);
-  return { G, needles, u: u.mat.uniforms, solid: [needles, deco, fm, starM], rings: rm };
+  return { G, needles, u: u.mat.uniforms, solid: [needles, deco, fm, starM], rings: rm, stand, toy };
 }
 
 export function lights(dimU, size = 1) {

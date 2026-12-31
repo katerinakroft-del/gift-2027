@@ -26,6 +26,10 @@ h1{font-weight:300;text-transform:uppercase;line-height:1.08;font-size:clamp(36p
 #hint.on{opacity:1;transform:none}
 #hint.nudge{animation:n .45s}
 @keyframes n{30%{transform:translateX(-9px)}65%{transform:translateX(7px)}}
+#skip{position:fixed;right:calc(14px + env(safe-area-inset-right));bottom:calc(12px + env(safe-area-inset-bottom));min-height:44px;padding:0 12px;font-size:18px;letter-spacing:.02em;opacity:0;visibility:hidden;transition:opacity .5s,visibility .5s;text-shadow:0 0 3px rgba(10,6,4,.95),0 0 14px rgba(10,6,4,.9)}
+[data-stage=film] #skip{opacity:.82;visibility:visible;transition-delay:1.2s}
+.cut #skip{opacity:0;transition-delay:0s}
+.ready.cut #c{opacity:0;transition-duration:.25s}
 #ring{position:fixed;left:0;top:0;width:0;height:0;pointer-events:none;opacity:0;transition:opacity .4s}
 #ring.on{opacity:1}
 #ring i::after{position:absolute;left:-34px;top:-34px;width:68px;height:68px;border:1.5px solid #fff3d8;border-radius:50%;content:"";animation:r 1.8s infinite cubic-bezier(.2,.6,.3,1)}

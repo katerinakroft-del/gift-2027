@@ -4,10 +4,12 @@ import { rng, lerp, clamp, ss, TAU, noise2 } from './util.js';
 import { toon, paint, facet } from './style.js';
 import { V, C, Kit, chamfer, canvasTex, tris, bare } from './build.js';
 import { wallCarpet, floorCarpet } from './carpet.js';
-import { buildTree, lights, TREE } from './tree.js';
+import { buildTree, lights, TREE, PERCH } from './tree.js';
+import { buildPresents } from './presents.js';
+import { Sitter, Sleeper, Climber } from './cat.js';
 
 const WALL = -2.86, wood = [0x8a5330, 0x7a4728, 0x955c36], darkWood = [0x5e3420, 0x6b3d25, 0x523020];
-export const DOLL = V(1.82, 0.655, -2.1);
+export const DOLL = V(1.04, 0.6535, -2.2), CHAIR = V(0.2, 0.012, -1.74), CAT = V(1.395, 0.6535, -2.235);
 
 function doll(kit) {                                 // начало координат — точка касания опоры
   const red = (c, p, n) => { const d = n.dot(V(0.35, 0.75, 0.55).normalize()); c.set(d > 0.95 ? 0xffb59a : d > 0.55 ? 0xe0402a : d > -0.2 ? 0xc22a1c : 0x8e1a14); }, ivory = [0xf0e2bd, 0xe8d8ae, 0xf5e9c9];
@@ -41,6 +43,7 @@ function photocam(k) {                               // плёночный фо�
 
 export function buildRoom(scene, lite) {
   const r = rng(5), dimU = { value: 0 }, G = new THREE.Group(); scene.add(G); const k = new Kit(r), T = V();
+  const chairM = new THREE.Matrix4().makeRotationY(-0.12).setPosition(CHAIR);
   // пол: доски разной длины, между ними тёмные щели
   const pl = [0x655040, 0x5e4a3a, 0x695443, 0x584537, 0x624d3d]; for (let i = 0, z = WALL; z < 5.2; i++, z += 0.145) { let x = -3.3 - r() * 1.6; while (x < 3.7) { const L = 1.3 + r() * 1.1; k.add(new THREE.PlaneGeometry(L - 0.006, 0.139, 3, 1), C(pl[(r() * 5) | 0]).multiplyScalar(0.95 + r() * 0.1), [x + L / 2, 0, z + 0.07], [-Math.PI / 2, 0, 0], 1, 0.05); x += L; } }
   k.add(new THREE.PlaneGeometry(9, 9), 0x1d1410, [0, -0.004, 1], [-Math.PI / 2, 0, 0]);
@@ -55,7 +58,7 @@ export function buildRoom(scene, lite) {
   for (const s of [1, -1]) k.add(new THREE.PlaneGeometry(8.2, 3.3), 0x7a6352, [s * 3.3, 1.65, WALL + 4.1], [0, -s * Math.PI / 2, 0], 1, 0.05), k.add(chamfer(0.02, 0.1, 8.2, 0.006), fr, [s * 3.285, 0.05, WALL + 4.1]);
   k.add(new THREE.PlaneGeometry(6.7, 8.2), 0x5c4c41, [0, 3.3, WALL + 4.1], [Math.PI / 2, 0, 0]);
   k.add(chamfer(1.5, 0.36, 0.07, 0.01), [0xa39c90, 0x98917f], [1.95, 0.35, WALL + 0.13]); for (let i = 0; i < 24; i++) k.add(chamfer(0.045, 0.3, 0.012, 0.003), [0xb5ae9f, 0xaaa394], [1.245 + i * 0.0615, 0.35, WALL + 0.17], undefined, 1, 0.04);
-  k.at(new THREE.Matrix4().makeRotationY(-0.2).setPosition(0.72, 0.012, -1.72)); armchair(k); k.at(new THREE.Matrix4().makeRotationY(-0.06).setPosition(2.02, 0, -2.2)); cabinet(k); k.at(new THREE.Matrix4().makeRotationY(-0.55).setPosition(2.32, 0.654, -2.1)); photocam(k); k.at(new THREE.Matrix4());
+  k.at(new THREE.Matrix4().copy(chairM)); armchair(k); k.at(new THREE.Matrix4().makeRotationY(-0.06).setPosition(1.34, 0, -2.2)); cabinet(k); k.at(new THREE.Matrix4().makeRotationY(0.32).setPosition(1.74, 0.654, -2.12)); photocam(k); k.at(new THREE.Matrix4());
   const base = k.mesh(toon({ vertexColors: true }, { size: 0.6, k: 0.22 })); G.add(base);
 
   // ковёр на стене: лёгкие волны, верёвка с петлями не нужна — висит на кромке рамы
@@ -68,9 +71,10 @@ export function buildRoom(scene, lite) {
 
   // неваляшка — отдельно, она качается
   doll(k); const D = new THREE.Group(), dm = k.mesh(toon({ vertexColors: true }, { size: 0.3, k: 0.08, rim: 0.12 })); D.add(dm); const fg = new THREE.SphereGeometry(0.0872, 20, 16, Math.PI / 2 - 0.92, 1.84, Math.PI / 2 - 0.92, 1.84), fuv = fg.attributes.uv, fp = fg.attributes.position; for (let i = 0; i < fuv.count; i++) fuv.setXY(i, 0.5 + fp.getX(i) / 0.0872 / 1.6, 0.5 + fp.getY(i) / 0.0872 / 1.6);
-  const fm = new THREE.Mesh(fg, toon({ map: canvasTex(256, 256, face), transparent: true, alphaTest: 0.5 }, { size: 0.3, k: 0.05 })); fm.position.y = 0.292; fm.rotation.x = -0.05; D.add(fm); D.position.copy(DOLL); D.rotation.y = -0.35; const Dq = D.quaternion.clone(); G.add(D);
+  const fm = new THREE.Mesh(fg, toon({ map: canvasTex(256, 256, face), transparent: true, alphaTest: 0.5 }, { size: 0.3, k: 0.05 })); fm.position.y = 0.292; fm.rotation.x = -0.05; D.add(fm); D.position.copy(DOLL); D.rotation.y = 0.09; const Dq = D.quaternion.clone(); G.add(D);
+const cat = new Sitter(G, rng(64), DOLL, Dq, CAT, -0.98), nap = new Sleeper(G, rng(12), chairM.clone().multiply(new THREE.Matrix4().makeTranslation(0, 0.4, 0.03)).multiply(new THREE.Matrix4().makeRotationX(0.07)).multiply(new THREE.Matrix4().makeTranslation(0, 0.0653, 0.03)).multiply(new THREE.Matrix4().makeRotationY(0.95)));
 
-  const tree = buildTree(G, lite, dimU);
+  const tree = buildTree(G, lite, dimU), presents = buildPresents(G), climb = new Climber(tree.stand, rng(47), PERCH.at.clone().setY(0), PERCH.yaw, { ...PERCH.ball, at: PERCH.ball.at.clone().setY(PERCH.ball.at.y - PERCH.y), g: tree.toy });
   // светодиодные нити у окна и на полу
   const wires = [], add = (pts, n) => { const c = new THREE.CatmullRomCurve3(pts); for (let i = 0; i < n; i++) wires.push(c.getPointAt((i + 0.5) / n)); k.add(new THREE.TubeGeometry(c, n * 2, 0.0025, 3), 0x3b2c1c); };
   for (const [x, y0, n] of [[2.52, 0.75, 34], [2.86, 0.4, 38], [3.12, 0.3, 40]]) add(Array.from({ length: 12 }, (_, i) => V(x + Math.sin(i * 1.7 + x * 5) * 0.035, lerp(3.2, y0, i / 11), WALL + 0.14 + (x < 2.6 ? 0.0 : 0) + Math.cos(i * 2.1) * 0.012)), n);
@@ -80,17 +84,17 @@ export function buildRoom(scene, lite) {
   // свет: тёплая лампа из глубины комнаты, мягкая заливка, жар от ёлки
   const hemi = new THREE.HemisphereLight(0xffdcb4, 0x7a5a48, 1.9); scene.add(hemi);
   const key = new THREE.SpotLight(0xffd3a0, 62, 12, 0.82, 0.75, 1.6); key.position.set(1.5, 3.1, 2.9); key.target.position.set(-0.1, 0.5, -1.5); key.castShadow = true; key.shadow.mapSize.setScalar(lite ? 1024 : 2048); key.shadow.camera.near = 1; key.shadow.camera.far = 9; key.shadow.bias = -0.0009; key.shadow.normalBias = 0.012; key.shadow.radius = 3; scene.add(key, key.target);
-  const glow = new THREE.PointLight(0xffb866, 4.2, 4.5, 1.5); glow.position.set(TREE.x + 0.75, 1.15, TREE.z + 1.45); scene.add(glow); const low = new THREE.PointLight(0xffb866, 1.1, 1.9, 1.4); low.position.set(TREE.x - 0.45, 0.42, TREE.z + 0.55); scene.add(low);
+  const glow = new THREE.PointLight(0xffb866, 4.2, 4.5, 1.5); glow.position.set(TREE.x + 0.75, 1.15, TREE.z + 1.45); scene.add(glow); const low = new THREE.PointLight(0xffb866, 1.1, 1.9, 1.4); low.position.set(TREE.x - 0.75, 0.5, TREE.z + 1.55); scene.add(low);
   const side = new THREE.PointLight(0xffc98a, 2.2, 3.4, 1.5); side.position.set(2.35, 1.5, -1.0); scene.add(side);
 
   let a = 0, w = 0; const ax = V(0, 0, 1), q = new THREE.Quaternion();
   return {
-    G, tree, key, base, solid: [base, wall, rod, rug, edge, dm, wm, ...tree.solid],
+    G, tree, presents, key, solid: [base, wall, rod, rug, edge, dm, wm, ...tree.solid],
     setH(h) { tree.u.uH.value = wl.mat.uniforms.uH.value = h; },
     fade(k) { tree.u.fade.value = wl.mat.uniforms.fade.value = k; },
     setDim(d) { dimU.value = d; const m = Math.pow(1 - d, 1.25); hemi.intensity = lerp(0.3, 1.9, m); key.intensity = lerp(5, 74, m); glow.intensity = lerp(1.5, 4.2, m); side.intensity = lerp(0.3, 2.2, m); low.intensity = 1.1; },
-    kick(v = 2.6) { w += v; }, still() { a = w = 0; },
+    still() { a = w = 0; cat.reset(); climb.reset(); }, cat, nap, climb, get sway() { return [a, w]; },
     // неваляшка — затухающий маятник; наклон вокруг точки касания с перекатом
-    update(clock, dt) { tree.u.t.value = wl.mat.uniforms.t.value = clock; for (let i = 0; i < 4; i++) { const h = dt / 4; w += (-46 * a - 0.75 * w) * h; a += w * h; } a = clamp(a, -0.5, 0.5); q.setFromAxisAngle(ax, a); D.quaternion.copy(Dq).multiply(q); D.position.copy(DOLL).add(T.set((Math.sin(a) - a) * 0.115, (1 - Math.cos(a)) * 0.115, 0).applyQuaternion(Dq)); return Math.abs(w) > 0.02 || Math.abs(a) > 0.002; },
+    update(clock, dt, free) { tree.u.t.value = wl.mat.uniforms.t.value = clock; for (let i = 0; i < 4; i++) { const h = dt / 4; w += (-46 * a - 0.75 * w) * h; a += w * h; } const push = cat.update(dt, a, w, free); w += push; nap.update(dt); const toy = climb.update(dt, free); a = clamp(a, -0.5, 0.5); q.setFromAxisAngle(ax, a); D.quaternion.copy(Dq).multiply(q); D.position.copy(DOLL).add(T.set((Math.sin(a) - a) * 0.115, (1 - Math.cos(a)) * 0.115, 0).applyQuaternion(Dq)); return { push, toy, doll: Math.abs(w) > 0.02 || Math.abs(a) > 0.002 || cat.u >= 0 }; },
   };
 }

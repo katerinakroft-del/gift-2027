@@ -2,28 +2,25 @@
 import * as THREE from 'three';
 import { rng, lerp, clamp, ss, TAU } from './util.js';
 import { toon, paint, facet } from './style.js';
-import { V, C, Kit, chamfer, canvasTex, bare } from './build.js';
+import { V, Kit, canvasTex, bare } from './build.js';
+import { Ribbon } from './ribbon.js';
 
 export const BW = 0.4, BD = 0.31, BH = 0.165, LH = 0.05, WT = 0.006, TOPY = BH + 0.012;       // ширина, глубина, высота, крышка, толщина стенки, верх крышки
 const RW = 0.034, GAP = 0.0022;                                                             // ширина ленты и зазор до картона
 
-// Полоса ленты: углы звеньев от закреплённого края, 0 — наружу, 90 — вверх, 180 — к середине
+// Полоса ленты на цепочке узлов: поперечина поворачивается вместе с ней, у коробки и на полу лежит плашмя
 class Strap {
-  constructor(parent, mat, angle, start, side, top, tail) {
-    this.n = 30; this.side = side; this.top = top; this.tail = tail; this.len = side + top + tail; const n = this.n, g = this.g = new THREE.BufferGeometry(), idx = []; this.p = new THREE.BufferAttribute(new Float32Array((n + 1) * 6), 3); g.setAttribute('position', this.p); g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array((n + 1) * 6), 3));
-    for (let i = 0; i < n; i++) idx.push(i * 2, i * 2 + 2, i * 2 + 1, i * 2 + 1, i * 2 + 2, i * 2 + 3); g.setIndex(idx); this.m = new THREE.Mesh(g, mat); this.m.castShadow = true; this.m.frustumCulled = false; this.m.rotation.y = angle; parent.add(this.m); this.start = start; this.set(0, 0);
+  constructor(parent, mat, angle, rib) {
+    this.rib = rib; const n = rib.n, g = this.g = new THREE.BufferGeometry(), idx = []; this.p = new THREE.BufferAttribute(new Float32Array((n + 1) * 6), 3); this.nn = new THREE.BufferAttribute(new Float32Array((n + 1) * 6), 3); g.setAttribute('position', this.p); g.setAttribute('normal', this.nn);
+    for (let i = 0; i < n; i++) idx.push(i * 2, i * 2 + 2, i * 2 + 1, i * 2 + 1, i * 2 + 2, i * 2 + 3); g.setIndex(idx); this.m = new THREE.Mesh(g, mat); this.m.castShadow = true; this.m.frustumCulled = false; this.m.rotation.y = angle; parent.add(this.m); this.draw();
   }
-  phi(v, e) {                                          // угол звена на расстоянии v от пола
-    const a = v < this.side ? Math.PI / 2 : v < this.side + this.top ? Math.PI : 0.12, k = ss(0, 1, e * 1.75 - 0.75 * (1 - v / this.len)); return a * (1 - k) + 0.16 * Math.sin(k * Math.PI) * Math.sin(v * 26 + e * 5) * (a > 0.2 ? 1 : 0.4);
-  }
-  set(e) {                                             // e: 0 — лента завязана, 1 — лежит на полу
-    const n = this.n, P = this.p.array, N = this.g.attributes.normal.array, w = RW / 2; let x = this.start + GAP, y = 0.0025, v = 0; const S = this.side, br = [S, S + this.top];
-    const st = []; for (let i = 0; i <= n; i++) st.push(this.len * i / n); for (const b of br) { let j = 0, d = 9; st.forEach((q, i) => { if (Math.abs(q - b) < d) { d = Math.abs(q - b); j = i; } }); if (j > 0 && j < n) st[j] = b; }
+  draw() {
+    const { n, x, y, z, edge, side, seg, len, o, t } = this.rib, P = this.p.array, N = this.nn.array, T = V(), W = V(), B = V();
     for (let i = 0; i <= n; i++) {
-      if (i) { const h = st[i] - st[i - 1], a = Math.max(0, this.phi((st[i] + st[i - 1]) / 2, e)); x += Math.cos(a) * h; y += Math.sin(a) * h; }
-      const a = this.phi(clamp(st[i], 0.001, this.len - 0.001), e), ww = w; P.set([x, y, -ww, x, y, ww], i * 6); const nx = Math.sin(a), ny = -Math.cos(a), s = 1; N.set([nx * s, ny * s, 0, nx * s, ny * s, 0], i * 6);
+      const a = Math.max(0, i - 1), b = Math.min(n, i + 1), s = i * seg / len, far = Math.hypot(Math.max(0, x[i] - edge), Math.max(0, y[i] - side)), roll = 0.75 * s * Math.sin(s * 5.5 + o.ph + t * 3.4) * ss(0.006, 0.07, Math.min(far, y[i])); T.set(x[b] - x[a], y[b] - y[a], z[b] - z[a]).normalize(); W.set(0, 0, 1).addScaledVector(T, -T.z).normalize(); B.crossVectors(T, W); W.multiplyScalar(Math.cos(roll)).addScaledVector(B, Math.sin(roll)); B.crossVectors(W, T).normalize();
+      const w = RW / 2; for (const e of [0, 1]) { const k = e ? w : -w; P.set([x[i] + W.x * k, Math.max(0.0016, y[i] + W.y * k), z[i] + W.z * k], (i * 2 + e) * 3); N.set([-B.x, -B.y, -B.z], (i * 2 + e) * 3); }
     }
-    this.p.needsUpdate = this.g.attributes.normal.needsUpdate = true; this.g.computeBoundingSphere();
+    this.p.needsUpdate = this.nn.needsUpdate = true;
   }
 }
 
@@ -43,16 +40,22 @@ export class Gift {
     this.lidY = BH + WT + 0.0008 - LH; this.half = [lw / 2, ld / 2]; this.top = this.lidY + LH;
     // лента
     const rm = this.rm = toon({ color: 0xc61212, side: THREE.DoubleSide }, { size: 0.12, k: 0.16, rim: 0.25, stage: this.glow }), T = this.top + GAP - 0.0025; this.ribbon = new THREE.Group(); body.add(this.ribbon);
-    this.straps = [new Strap(this.ribbon, rm, 0, lw / 2, T, lw / 2 + GAP, 0.1), new Strap(this.ribbon, rm, Math.PI, lw / 2, T, lw / 2 + GAP, 0.1), new Strap(this.ribbon, rm, Math.PI / 2, ld / 2, T + 0.0012, ld / 2 + GAP, 0), new Strap(this.ribbon, rm, -Math.PI / 2, ld / 2, T + 0.0012, ld / 2 + GAP, 0)];
+    // у каждой полосы свой характер: когда отпускает, как тянется, какой волной ложится
+    const rib = (edge, lift, tail, o) => new Ribbon(edge, T + 0.0025 + lift, edge + 0.0034 - (tail ? 0 : 0.0185), tail, { air: 3, rub: 2.2, side: 0.6, stiff: 0.02, ...o });
+    this.straps = [new Strap(this.ribbon, rm, 0, rib(lw / 2, 0, 0.075, { delay: 0.27, time: 0.36, pull: 19, curl: 24, wave: 48, ph: 0.4 })), new Strap(this.ribbon, rm, Math.PI, rib(lw / 2, 0, 0.075, { delay: 0.33, time: 0.4, pull: 17, curl: 27, wave: 41, ph: 2.4 })), new Strap(this.ribbon, rm, Math.PI / 2, rib(ld / 2, 0.0014, 0, { delay: 0.4, time: 0.38, pull: 17, curl: 24, wave: 50, ph: 3.7 })), new Strap(this.ribbon, rm, -Math.PI / 2, rib(ld / 2, 0.0014, 0, { delay: 0.37, time: 0.36, pull: 18, curl: 26, wave: 56, ph: 2.2 }))];
     // бант: петли и узел
     const bow = this.bow = new THREE.Group(); bow.position.y = this.top + GAP + 0.003; this.ribbon.add(bow); this.loops = [0.42, Math.PI - 0.42, 0.42 + Math.PI, -0.42].map((a, i) => { const o = new THREE.Mesh(loop(i % 2 ? 0.088 : 0.094), rm); o.rotation.y = a; o.castShadow = true; bow.add(o); return o; });
     const kn = new THREE.Mesh(facet(bare(new THREE.IcosahedronGeometry(0.0165, 1))), rm); kn.scale.set(1.15, 0.8, 1); kn.position.y = 0.012; kn.castShadow = true; bow.add(kn); this.knot = kn; this.reset();
   }
-  reset() { this.untie(0); this.lid.position.set(0, this.lidY, 0); this.lid.rotation.set(0, 0, 0); this.ribbon.visible = true; this.body.position.set(0, 0, 0); this.body.rotation.set(0, 0, 0); this.body.scale.set(1, 1, 1); this.glow.value = 0; this.inMat.emissiveIntensity = 0; }
-  // e — секунды с начала развязывания
-  untie(e) { const k = ss(0, 0.42, e); this.loops.forEach((o, i) => { const s = Math.max(0.001, 1 - ss(0.03 * i, 0.36 + 0.03 * i, e)); o.scale.setScalar(s); o.visible = s > 0.02; }); this.knot.visible = k < 0.97; this.knot.scale.set(1.15 * (1 - k * 0.9), 0.8 * (1 - k * 0.9), 1 - k * 0.9); const f = clamp((e - 0.26) / 0.95); this.straps.forEach((s, i) => s.set(clamp(f * 1.08 - (i > 1 ? 0.08 : 0)))); }
+  reset() { this.e = 0; this.straps.forEach(s => { s.rib.reset(); s.draw(); }); this.untie(0); this.lid.position.set(0, this.lidY, 0); this.lid.rotation.set(0, 0, 0); this.ribbon.visible = true; this.body.position.set(0, 0, 0); this.body.rotation.set(0, 0, 0); this.body.scale.set(1, 1, 1); this.glow.value = 0; this.inMat.emissiveIntensity = 0; }
+  // бант распускается: петли по очереди уходят в узел, ширина ленты при этом не меняется, потом расходится узел
+  untie(dt) {
+    const e = this.e += dt; this.loops.forEach((o, i) => { const d = [0.0, 0.1, 0.05, 0.14][i], s = 1 - ss(d, d + 0.36, e); o.visible = s > 0.03; o.scale.set(Math.max(0.01, s), lerp(0.45, 1, s), ss(0, 0.3, s) + 0.01); }); const k = ss(0.36, 0.58, e); this.knot.visible = k < 0.98; this.knot.scale.set(1.15 * (1 + 0.35 * k) * (1 - k ** 3), 0.8 * (1 - k), 1 * (1 + 0.35 * k) * (1 - k ** 3) + 0.001); if (dt) for (const s of this.straps) if (!s.rib.done) { s.rib.advance(dt * 0.8); s.draw(); }
+  }
+  // лента сошла с крышки
+  get free() { return this.straps.every(s => s.rib.x.every(v => v > s.rib.edge)); }
 }
-function loop(L) {                                     // петля банта — капля из ленты
+export function loop(L) {                                     // петля банта — капля из ленты
   const n = 16, P = [], w = RW * 0.52, T = []; for (let i = 0; i <= n; i++) { const t = i / n, a = t * TAU, x = L * (0.5 - 0.5 * Math.cos(a)), y = 0.007 + 0.035 * Math.sin(a) * Math.sin(a * 0.5) * (Math.sin(a) > 0 ? 1.25 : 0.12) + 0.26 * x * 0.6, q = w * lerp(0.42, 1, ss(0, 0.3, Math.min(t, 1 - t) * 1.4)); P.push([V(x, y, -q), V(x, y, q)]); }
   for (let i = 0; i < n; i++) T.push(P[i][0], P[i][1], P[i + 1][0], P[i][1], P[i + 1][1], P[i + 1][0]); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(T.flatMap(v => v.toArray()), 3)); g.computeVertexNormals(); return g;
 }
